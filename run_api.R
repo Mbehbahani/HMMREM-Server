@@ -14,11 +14,17 @@
 # Parse command line arguments
 args <- commandArgs(trailingOnly = TRUE)
 
-# Default settings
+# Default settings - use environment variable PORT if available (Railway sets this)
 host <- "127.0.0.1"
 port <- 8000
 
-# Parse arguments
+# Check for PORT environment variable (Railway deployment)
+if (Sys.getenv("PORT") != "") {
+  port <- as.integer(Sys.getenv("PORT"))
+  cat("Using PORT from environment:", port, "\n")
+}
+
+# Parse arguments (command line args override environment variables)
 i <- 1
 while (i <= length(args)) {
   if (args[i] == "--host" && i < length(args)) {

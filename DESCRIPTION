@@ -1,0 +1,28 @@
+Package: HMMREM
+Type: Package
+Title: Hidden Markov Model - Relational Event Model Framework
+Version: 2.0.0
+Author: Mbehbahani
+Maintainer: HMMREM Support <support@example.com>
+Description: A unified framework for fitting HMM-REM models with flexible 
+    number of states and configurable statistics. Combines Hidden Markov 
+    Models with Relational Event Models for analyzing relational event data.
+License: MIT
+Encoding: UTF-8
+Depends:
+    R (>= 4.0.0)
+Imports:
+    plumber (>= 1.2.0),
+    jsonlite (>= 1.8.0),
+    base64enc (>= 0.1-3),
+    remstats (>= 3.2.0),
+    remstimate (>= 2.3.0),
+    remify (>= 3.2.0),
+    dplyr (>= 1.1.0),
+    ggplot2 (>= 3.4.0),
+    momentuHMM (>= 1.5.0)
+Suggests:
+    plotly (>= 4.10.0),
+    zoo (>= 1.8-0),
+    fastDummies (>= 1.6.0)
+RoxygenNote: 7.2.3
