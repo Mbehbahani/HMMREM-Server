@@ -1,0 +1,409 @@
+---
+title: "HMM-REM Analysis Demo"
+subtitle: "Unified Hidden Markov Model - Relational Event Model Framework"
+author: "HMMREM Package"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, 
+  message = TRUE, 
+  warning = TRUE,
+  fig.width = 10,
+  fig.height = 6
+)
+```
+
+# Introduction
+
+This document demonstrates the unified HMM-REM framework that combines Hidden Markov Models with Relational Event Models. The framework supports:
+
+- **Flexible number of states**: 1 state (REM only) to N states (HMM-REM)
+- **Configurable statistics**: All REMSTIMATE statistics supported
+- **Multiple data formats**: Flexible column naming
+- **Ordinal time detection**: Warnings for non-continuous time data
+
+# Setup
+
+## Load the HMMREM Framework
+
+```{r load_framework}
+# Source the HMMREM functions
+source("HMMREM.R")
+
+# Load required packages
+load_packages()
+```
+
+## View Available Statistics
+
+```{r available_stats}
+# Print all available REM statistics
+print_available_statistics()
+```
+
+# Example 1: Apollo 13 Data (2-State HMM-REM)
+
+## Load and Inspect Data
+
+```{r load_apollo}
+# Load Apollo 13 dataset
+load("Apollo13_completeData.RData")
+
+# Inspect the data
+head(Merged_ALL_parts_Apollo)
+dim(Merged_ALL_parts_Apollo)
+```
+
+## Prepare Actor Attributes
+
+```{r apollo_actors}
+# Extract unique actors
+actors <- sort(unique(c(
+  Merged_ALL_parts_Apollo$sender1, 
+  Merged_ALL_parts_Apollo$receiver1
+)))
+
+print(paste("Number of actors:", length(actors)))
+print(actors)
+
+# Create actor attributes
+attr_actors <- data.frame(
+  name = actors,
+  time = 0,
+  team = ifelse(actors %in% c("CDR", "LMP", "CMP"), "air", "ground"),
+  stringsAsFactors = FALSE
+)
+
+print(attr_actors)
+```
+
+## Fit 2-State HMM-REM
+
+```{r fit_apollo_2state}
+# Define statistics to use
+statistics_apollo <- c(
+  "rrankSend",
+  "reciprocity",
+  "outdegreeSender",
+  "psABBA",
+  "psABBY",
+  "psABXA",
+  "psABAY"
+)
+
+# Fit the model
+result_2state <- fit_hmmrem(
+  data = Merged_ALL_parts_Apollo,
+  n_states = 2,
+  statistics = statistics_apollo,
+  attr_actors = attr_actors,
+  time_col = "time",
+  sender_col = "sender1",
+  receiver_col = "receiver1",
+  scaling = "prop",
+  verbose = TRUE,
+  plot_states = TRUE
+)
+```
+
+## View Results
+
+```{r apollo_results}
+# Print summary
+summary(result_2state)
+
+# View HMM transition matrix
+if (!is.null(result_2state$hmm)) {
+  cat("\nTransition Matrix:\n")
+  print(round(result_2state$hmm$transition_matrix, 4))
+}
+
+# View state plot
+if (!is.null(result_2state$state_plot)) {
+  print(result_2state$state_plot)
+}
+```
+
+## Compare Models
+
+```{r apollo_compare}
+# Simple REM coefficients
+cat("Simple REM (no states):\n")
+print(result_2state$rem_simple$coefficients)
+
+# State REM coefficients
+cat("\nREM with State Effects:\n")
+print(result_2state$rem_state$coefficients)
+
+# BIC comparison
+cat("\nModel Comparison:\n")
+cat(paste("Simple REM BIC:", round(result_2state$rem_simple$summary$BIC, 2), "\n"))
+cat(paste("State REM BIC:", round(result_2state$rem_state$summary$BIC, 2), "\n"))
+```
+
+# Example 2: Apollo 13 with 3 States
+
+```{r fit_apollo_3state}
+# Fit 3-state model
+result_3state <- fit_hmmrem(
+  data = Merged_ALL_parts_Apollo,
+  n_states = 3,
+  statistics = statistics_apollo,
+  attr_actors = attr_actors,
+  time_col = "time",
+  sender_col = "sender1",
+  receiver_col = "receiver1",
+  scaling = "prop",
+  verbose = TRUE,
+  plot_states = TRUE
+)
+
+# View state plot
+if (!is.null(result_3state$state_plot)) {
+  print(result_3state$state_plot)
+}
+```
+
+# Example 3: REM Only (No HMM)
+
+When `n_states = 1`, the HMM is skipped and only REM is fitted.
+
+```{r fit_rem_only}
+# Fit REM only (no states)
+result_rem_only <- fit_hmmrem(
+  data = Merged_ALL_parts_Apollo,
+  n_states = 1,
+  statistics = statistics_apollo,
+  attr_actors = attr_actors,
+  time_col = "time",
+  sender_col = "sender1",
+  receiver_col = "receiver1",
+  scaling = "prop",
+  verbose = TRUE
+)
+
+# View coefficients
+print(result_rem_only$rem_simple$coefficients)
+```
+
+# Example 4: Using Different Statistics
+
+## With Actor Attribute Effects
+
+```{r different_stats}
+# Create attributes with more variables
+attr_actors_extended <- data.frame(
+  name = actors,
+  time = 0,
+  team = ifelse(actors %in% c("CDR", "LMP", "CMP"), "air", "ground"),
+  role_numeric = as.numeric(factor(actors)),
+  stringsAsFactors = FALSE
+)
+
+# Statistics including exogenous effects
+statistics_extended <- c(
+  "inertia",
+  "reciprocity",
+  "outdegreeSender",
+  "indegreeReceiver",
+  "rrankSend",
+  "rrankReceive"
+)
+
+# Fit model
+result_extended <- fit_hmmrem(
+  data = Merged_ALL_parts_Apollo,
+  n_states = 2,
+  statistics = statistics_extended,
+  attr_actors = attr_actors_extended,
+  time_col = "time",
+  sender_col = "sender1",
+  receiver_col = "receiver1",
+  scaling = "std",
+  verbose = TRUE,
+  plot_states = FALSE
+)
+
+summary(result_extended)
+```
+
+# Example 5: Creating Dyadic Covariates
+
+```{r dyadic_example}
+# Create dyadic tie matrices
+library(fastDummies)
+
+# Add dummy variables
+info <- attr_actors
+info <- dummy_cols(info, select_columns = "team")
+
+# Create dyadic matrices
+air_to_air <- create_tie_matrix(
+  info$team_air, 
+  info$team_air, 
+  info$name
+)
+
+ground_to_air <- create_tie_matrix(
+  info$team_ground, 
+  info$team_air, 
+  info$name
+)
+
+cat("Air-to-Air tie matrix:\n")
+print(air_to_air)
+```
+
+# Custom Configuration Examples
+
+## Configuration Object Pattern
+
+For server deployment, you can use a configuration object:
+
+```{r config_example}
+# Define configuration
+config <- list(
+  # Data settings
+  data_file = "Apollo13_completeData.RData",
+  time_col = "time",
+  sender_col = "sender1",
+  receiver_col = "receiver1",
+  
+  # Model settings
+  n_states = 2,
+  scaling = "prop",
+  hmm_distribution = "exp",
+  rem_method = "MLE",
+  
+  # Statistics
+  statistics = c(
+    "rrankSend",
+    "reciprocity",
+    "outdegreeSender",
+    "psABBA"
+  ),
+  
+  # Output settings
+  verbose = TRUE,
+  plot_states = TRUE
+)
+
+# Function to run from config
+run_from_config <- function(config) {
+  # Load data
+  load(config$data_file)
+  data <- get(ls()[1])  # Get first object from loaded file
+  
+  # Auto-detect actors
+  actors <- sort(unique(c(
+    data[[config$sender_col]], 
+    data[[config$receiver_col]]
+  )))
+  
+  attr_actors <- data.frame(
+    name = actors,
+    time = 0,
+    stringsAsFactors = FALSE
+  )
+  
+  # Fit model
+  result <- fit_hmmrem(
+    data = data,
+    n_states = config$n_states,
+    statistics = config$statistics,
+    attr_actors = attr_actors,
+    time_col = config$time_col,
+    sender_col = config$sender_col,
+    receiver_col = config$receiver_col,
+    scaling = config$scaling,
+    hmm_distribution = config$hmm_distribution,
+    rem_method = config$rem_method,
+    verbose = config$verbose,
+    plot_states = config$plot_states
+  )
+  
+  return(result)
+}
+
+# Example usage (commented to avoid duplicate run)
+# result_config <- run_from_config(config)
+```
+
+# API Reference
+
+## Main Function: `fit_hmmrem()`
+
+### Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `data` | data.frame | (required) | Event data with time, sender, receiver columns |
+| `n_states` | integer | 2 | Number of hidden states (1 = REM only) |
+| `statistics` | character vector | (required) | REM statistics to include |
+| `attr_actors` | data.frame | NULL | Actor attributes (name, time, ...) |
+| `attr_dyads` | list | NULL | Named list of dyadic attribute matrices |
+| `time_col` | character | "time" | Name of time column in data |
+| `sender_col` | character | "sender" | Name of sender column in data |
+| `receiver_col` | character | "receiver" | Name of receiver column in data |
+| `scaling` | character | "std" | Scaling method: "std", "prop", "none" |
+| `hmm_distribution` | character | "exp" | HMM distribution: "exp", "gamma", "weibull" |
+| `rem_method` | character | "MLE" | Estimation method: "MLE", "GDADAMAX" |
+| `fit_interaction` | logical | TRUE | Fit interaction model |
+| `verbose` | logical | TRUE | Print progress messages |
+| `plot_states` | logical | TRUE | Create state visualization |
+
+### Return Value
+
+A list of class `hmmrem` containing:
+
+- `events`: Processed event data with state columns
+- `attr_actors`: Actor attributes
+- `n_states`: Number of states
+- `hmm`: HMM fit results (if n_states >= 2)
+- `state_plot`: ggplot object (if n_states >= 2)
+- `rem_simple`: Simple REM results
+- `rem_state`: State REM results (if n_states >= 2)
+
+## Available Statistics
+
+### Endogenous (Network) Statistics
+
+- `inertia`: Tendency to repeat previous interactions
+- `reciprocity`: Tendency to reciprocate received interactions
+- `outdegreeSender`, `indegreeSender`: Sender degree effects
+- `outdegreeReceiver`, `indegreeReceiver`: Receiver degree effects
+- `totaldegreeSender`, `totaldegreeReceiver`, `totaldegreeDyad`: Total degree effects
+- `degreeMax`, `degreeMin`, `degreeDiff`: Degree comparisons
+- `otp`, `itp`, `osp`, `isp`, `sp`: Triadic closure effects
+- `psABBA`, `psABBY`, `psABXA`, `psABAY`: Participation shift effects
+- `rrankSend`, `rrankReceive`: Recency rank effects
+
+### Exogenous (Attribute) Statistics
+
+- `difference_<varname>`: Absolute difference between sender/receiver attributes
+- `same_<varname>`: Whether sender and receiver have same attribute value
+- `average_<varname>`: Average of sender/receiver attribute values
+- `minimum_<varname>`, `maximum_<varname>`: Min/max of attributes
+- `tie_<varname>`: Dyadic covariate (requires attr_dyads)
+
+# Notes on Ordinal Time Data
+
+When time data is ordinal (categorical or factor), the standard HMM approach based on inter-event times may not work correctly. The algorithm will issue a warning and recommend:
+
+1. Converting time to numeric if possible
+2. Using `n_states = 1` to skip HMM
+3. Implementing covariate-based state detection (future extension)
+
+# Session Info
+
+```{r session_info}
+sessionInfo()
+```
